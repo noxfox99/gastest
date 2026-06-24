@@ -165,8 +165,8 @@
         </select>
       </div>
       <div>
-        <label>Endpoint</label>
-        <input id="endpoint" value="/api/v1/config/provider/all">
+        <label>Tron Address</label>
+        <input id="address" value="TER4diGjBHxhiRP7H53Qp9XffCG2vZi4zc">
       </div>
     </div>
   </div>
@@ -187,34 +187,7 @@ async function hmac(secret, message) {
   return btoa(String.fromCharCode(...new Uint8Array(sig)));
 }
 
-const COMBOS = [
-  { label: 'No prefix · seconds',      prefix: '',      ts: () => Math.floor(Date.now()/1000) },
-  { label: 'No prefix · milliseconds', prefix: '',      ts: () => Date.now() },
-  { label: '/tron prefix · seconds',   prefix: '/tron', ts: () => Math.floor(Date.now()/1000) },
-  { label: '/tron prefix · ms',        prefix: '/tron', ts: () => Date.now() },
-  { label: '/nile prefix · seconds',   prefix: '/nile', ts: () => Math.floor(Date.now()/1000) },
-  { label: '/nile prefix · ms',        prefix: '/nile', ts: () => Date.now() },
-];
-
 function g(id) { return document.getElementById(id); }
-
-function renderResults() {
-  const el = g('results');
-  el.innerHTML = '';
-  COMBOS.forEach((c, i) => {
-    const block = document.createElement('div');
-    block.className = 'test-block';
-    block.innerHTML = `
-      <div class="test-head" onclick="toggle(${i})">
-        <span class="badge wait" id="badge-${i}">WAIT</span>
-        <span class="test-label">${c.label}</span>
-        <span class="chevron" id="chev-${i}">▶</span>
-      </div>
-      <div class="test-body" id="body-${i}"></div>
-    `;
-    el.appendChild(block);
-  });
-}
 
 window.toggle = function(i) {
   const b = g(`body-${i}`), ch = g(`chev-${i}`);
@@ -233,12 +206,37 @@ window.runAll = async function() {
   const apiKey    = g('apiKey').value.trim();
   const apiSecret = g('apiSecret').value.trim();
   const host      = g('host').value;
-  const endpoint  = g('endpoint').value.trim();
+  const address   = g('address').value.trim();
   const btn       = g('runBtn');
+
+  const COMBOS = [
+    { label: 'providers · /tron · seconds', endpoint: '/tron/api/v1/config/provider/all',  signPath: '/tron/api/v1/config/provider/all',  ts: () => Math.floor(Date.now()/1000) },
+    { label: 'providers · /tron · ms',      endpoint: '/tron/api/v1/config/provider/all',  signPath: '/tron/api/v1/config/provider/all',  ts: () => Date.now() },
+    { label: 'address   · /tron · seconds', endpoint: `/tron/api/v1/address/${address}`,   signPath: `/tron/api/v1/address/${address}`,   ts: () => Math.floor(Date.now()/1000) },
+    { label: 'address   · /tron · ms',      endpoint: `/tron/api/v1/address/${address}`,   signPath: `/tron/api/v1/address/${address}`,   ts: () => Date.now() },
+    { label: 'address   · no prefix · sec', endpoint: `/tron/api/v1/address/${address}`,   signPath: `/api/v1/address/${address}`,        ts: () => Math.floor(Date.now()/1000) },
+    { label: 'address   · no prefix · ms',  endpoint: `/tron/api/v1/address/${address}`,   signPath: `/api/v1/address/${address}`,        ts: () => Date.now() },
+  ];
 
   btn.disabled = true;
   btn.textContent = 'RUNNING...';
-  renderResults();
+
+  // render blocks now that COMBOS is defined
+  const el = g('results');
+  el.innerHTML = '';
+  COMBOS.forEach((c, i) => {
+    const block = document.createElement('div');
+    block.className = 'test-block';
+    block.innerHTML = `
+      <div class="test-head" onclick="toggle(${i})">
+        <span class="badge wait" id="badge-${i}">WAIT</span>
+        <span class="test-label">${c.label}</span>
+        <span class="chevron" id="chev-${i}">▶</span>
+      </div>
+      <div class="test-body" id="body-${i}"></div>
+    `;
+    el.appendChild(block);
+  });
 
   let anyOk = false;
 
@@ -253,10 +251,10 @@ window.runAll = async function() {
     g(`chev-${i}`).textContent = '▼';
 
     const timestamp = c.ts();
-    const signPath  = `${c.prefix}${endpoint}`;
+    const signPath  = c.signPath;
     const message   = `GET${signPath}${timestamp}`;
     const signature = await hmac(apiSecret, message);
-    const url       = `${host}${endpoint}`;
+    const url       = `${host}${c.endpoint}`;
 
     addLog(body, 'signed path', signPath);
     addLog(body, 'message',     message);
